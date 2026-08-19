@@ -1,6 +1,8 @@
 #super projection.py - deterministic single path projection (v0)
 
 import random
+import math
+import pandas as pd
 
 # Inputs
 current_age = 25
@@ -14,9 +16,24 @@ SG_RATE = 0.12
 CONTRIB_TAX = 0.15
 CONCESSIONAL_CAP = 32_500
 MAX_BASE = 270_830
-RETURN_MEAN = 0.065 # average return for a balanced option
-RETURN_VOLATILITY = 0.085 # volatility (how much swing year to year)
 
+# Return assumptions based off of S&P500
+DATA_URL = "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"
+
+def calibrate_returns(start_year=1950):
+    df = pd.read_csv(DATA_URL)                  # ingest csv
+    df["Date"] = pd.to_datetime(df["Date"])     # parse the dates
+    df = df[["Date","SP500"]].dropna()          # keep what we need, drop gaps
+    df["Year"] = df["Date"].dt.year
+    annual_price = df.groupby("Year")["SP500"].last()   # transform: one price by year
+    annual_returns = annual_price.pct_change().dropna() # transform: year-over-year return
+    annual_returns = annual_returns[annual_returns.index >= start_year]
+    return annual_returns.mean(), annual_returns.std()  # derive: the two parameters
+
+RETURN_MEAN, RETURN_VOLATILITY = calibrate_returns(1950)
+print(f"Calibrated from real data: mean {RETURN_MEAN:.1%}, vol {RETURN_VOLATILITY:.1%}\n")
+
+mu_log = math.log(1 + RETURN_MEAN) - RETURN_VOLATILITY**2/2
 wage_growth = 0.035
 cpi = 0.025
 admin_fee_fixed = 70
@@ -33,8 +50,8 @@ def project_once():
         sg = min(salary, MAX_BASE) * SG_RATE
         concessional = min(sg + salary_sacrifice, CONCESSIONAL_CAP)
         balance += concessional * (1 - CONTRIB_TAX) # add contributions after tax
-        annual_return = random.gauss(RETURN_MEAN,RETURN_VOLATILITY) # the random draw each year
-        balance *= (1 + annual_return) # grow with returns
+        growth = math.exp(random.gauss(mu_log, RETURN_VOLATILITY)) # always positive
+        balance *= growth
         balance -= admin_fee_fixed # admin flat fee
         balance *= (1 - admin_fee_pct) # percentage fee
         salary *= (1 + wage_growth)
