@@ -30,8 +30,22 @@ def calibrate_returns(start_year=1950):
     annual_returns = annual_returns[annual_returns.index >= start_year]
     return annual_returns.mean(), annual_returns.std()  # derive: the two parameters
 
-RETURN_MEAN, RETURN_VOLATILITY = calibrate_returns(1950)
-print(f"Calibrated from real data: mean {RETURN_MEAN:.1%}, vol {RETURN_VOLATILITY:.1%}\n")
+EQUITY_MEAN, EQUITY_VOLATILITY = calibrate_returns(1950) # from real data
+BOND_MEAN, BOND_VOLATILITY = 0.04,0.07  # assumption for now
+CORRELATION = 0.1                       # how much equities and bonds move together
+
+equity_weight = 0.70
+bond_weight = 1 - equity_weight
+
+# portfolio mean: just the weighted average 
+RETURN_MEAN = equity_weight * EQUITY_MEAN + bond_weight * BOND_MEAN
+
+RETURN_VOLATILITY = math.sqrt(
+    (equity_weight*EQUITY_VOLATILITY)**2
+    + (bond_weight * BOND_VOLATILITY)**2
+    + 2*equity_weight*bond_weight*CORRELATION*EQUITY_VOLATILITY*BOND_VOLATILITY
+)
+print(f"{int(equity_weight*100)}/{int(bond_weight*100)} blend: mean {RETURN_MEAN:.1%}, vol {RETURN_VOLATILITY:.1%}\n")
 
 mu_log = math.log(1 + RETURN_MEAN) - RETURN_VOLATILITY**2/2
 wage_growth = 0.035
